@@ -19,16 +19,30 @@ namespace SnakeGame.Editor
 
             var cameraGo = new GameObject("Main Camera");
             var camera = cameraGo.AddComponent<Camera>();
-            camera.orthographic = true;
-            camera.orthographicSize = 260f;
+            camera.orthographic = false;
+            camera.fieldOfView = 55f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color32(20, 20, 20, 255);
+            camera.backgroundColor = new Color32(18, 18, 24, 255);
             cameraGo.tag = "MainCamera";
-            cameraGo.transform.position = new Vector3(0f, 0f, -10f);
+            cameraGo.transform.position = new Vector3(0f, 18f, -18f);
+            cameraGo.transform.rotation = Quaternion.Euler(45f, 0f, 0f);
+
+            var lightGo = new GameObject("Directional Light", typeof(Light));
+            var light = lightGo.GetComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.2f;
+            light.color = new Color32(255, 244, 220, 255);
+            lightGo.transform.rotation = Quaternion.Euler(50f, -25f, 0f);
 
             var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var canvasRect = canvasGo.GetComponent<RectTransform>();
+            canvasRect.localScale = Vector3.one;
+            canvasRect.anchorMin = Vector2.zero;
+            canvasRect.anchorMax = Vector2.one;
+            canvasRect.offsetMin = Vector2.zero;
+            canvasRect.offsetMax = Vector2.zero;
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
@@ -39,13 +53,7 @@ namespace SnakeGame.Editor
             var controllerGo = new GameObject("SnakeGame");
             var controller = controllerGo.AddComponent<SnakeGameController>();
 
-            var gridGo = new GameObject("Grid", typeof(RectTransform), typeof(SnakeGridRenderer));
-            gridGo.transform.SetParent(canvasGo.transform, false);
-            var gridRect = gridGo.GetComponent<RectTransform>();
-            gridRect.anchorMin = new Vector2(0.5f, 0.5f);
-            gridRect.anchorMax = new Vector2(0.5f, 0.5f);
-            gridRect.pivot = new Vector2(0.5f, 0.5f);
-            gridRect.anchoredPosition = new Vector2(0f, 120f);
+            var gridGo = new GameObject("Grid3D", typeof(SnakeGridRenderer));
 
             var hudGo = new GameObject("Hud", typeof(RectTransform), typeof(SnakeHud));
             hudGo.transform.SetParent(canvasGo.transform, false);
@@ -64,15 +72,15 @@ namespace SnakeGame.Editor
             touchRect.offsetMax = Vector2.zero;
 
             var scoreText = CreateText("ScoreText", hudGo.transform, new Vector2(20f, -20f), new Vector2(0f, 1f), "Score: 0", TextAnchor.UpperLeft, 36);
-            var statusText = CreateText("StatusText", hudGo.transform, new Vector2(0f, -80f), new Vector2(0.5f, 1f), string.Empty, TextAnchor.UpperCenter, 40);
+            var statusText = CreateText("StatusText", hudGo.transform, new Vector2(0f, -20f), new Vector2(0.5f, 1f), string.Empty, TextAnchor.UpperCenter, 36);
 
             var restartButton = CreateButton("RestartButton", hudGo.transform, new Vector2(-100f, 80f), new Vector2(0.5f, 0f), "Restart");
             var pauseButton = CreateButton("PauseButton", hudGo.transform, new Vector2(100f, 80f), new Vector2(0.5f, 0f), "Pause");
 
-            var upButton = CreateButton("UpButton", touchGo.transform, new Vector2(-120f, 220f), new Vector2(0f, 0f), "Up");
-            var downButton = CreateButton("DownButton", touchGo.transform, new Vector2(-120f, 80f), new Vector2(0f, 0f), "Down");
-            var leftButton = CreateButton("LeftButton", touchGo.transform, new Vector2(-200f, 150f), new Vector2(0f, 0f), "Left");
-            var rightButton = CreateButton("RightButton", touchGo.transform, new Vector2(-40f, 150f), new Vector2(0f, 0f), "Right");
+            var upButton = CreateButton("UpButton", touchGo.transform, new Vector2(170f, 250f), new Vector2(0f, 0f), "Up");
+            var downButton = CreateButton("DownButton", touchGo.transform, new Vector2(170f, 90f), new Vector2(0f, 0f), "Down");
+            var leftButton = CreateButton("LeftButton", touchGo.transform, new Vector2(80f, 170f), new Vector2(0f, 0f), "Left");
+            var rightButton = CreateButton("RightButton", touchGo.transform, new Vector2(260f, 170f), new Vector2(0f, 0f), "Right");
 
             var gridRenderer = gridGo.GetComponent<SnakeGridRenderer>();
             var hud = hudGo.GetComponent<SnakeHud>();
@@ -123,7 +131,7 @@ namespace SnakeGame.Editor
             rect.sizeDelta = new Vector2(600f, 80f);
 
             var text = textGo.GetComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = size;
             text.alignment = alignment;
             text.color = Color.white;

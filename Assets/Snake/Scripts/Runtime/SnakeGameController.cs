@@ -15,7 +15,7 @@ namespace SnakeGame.Runtime
         [Header("View")]
         [SerializeField] private SnakeGridRenderer gridRenderer;
         [SerializeField] private SnakeHud hud;
-        [SerializeField] private float cellSize = 24f;
+        [SerializeField] private float cellSize = 1f;
 
         private readonly SnakeGameCore _game = new SnakeGameCore();
         private float _accumulator;
@@ -24,6 +24,9 @@ namespace SnakeGame.Runtime
 
         private void Awake()
         {
+            AutoWireSceneReferences();
+            NormalizeCanvasScale();
+
             _game.Initialize(randomSeed, new GridPosition(gridWidth, gridHeight), startLength, tickSeconds);
 
             if (gridRenderer != null)
@@ -37,6 +40,32 @@ namespace SnakeGame.Runtime
             }
 
             RefreshView();
+        }
+
+        private void AutoWireSceneReferences()
+        {
+            if (gridRenderer == null)
+            {
+                gridRenderer = FindFirstObjectByType<SnakeGridRenderer>();
+            }
+
+            if (hud == null)
+            {
+                hud = FindFirstObjectByType<SnakeHud>();
+            }
+        }
+
+        private static void NormalizeCanvasScale()
+        {
+            var canvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            foreach (var canvas in canvases)
+            {
+                var scale = canvas.transform.localScale;
+                if (Mathf.Approximately(scale.x, 0f) || Mathf.Approximately(scale.y, 0f) || Mathf.Approximately(scale.z, 0f))
+                {
+                    canvas.transform.localScale = Vector3.one;
+                }
+            }
         }
 
         private void Update()

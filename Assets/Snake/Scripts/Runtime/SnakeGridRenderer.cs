@@ -1,104 +1,206 @@
+using System.Collections.Generic;
 using SnakeGame.Core;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace SnakeGame.Runtime
 {
     public sealed class SnakeGridRenderer : MonoBehaviour
     {
-        [SerializeField] private RectTransform gridRoot;
-        [SerializeField] private Color backgroundColor = new Color32(28, 28, 28, 255);
-        [SerializeField] private Color snakeColor = new Color32(60, 180, 75, 255);
+        [SerializeField] private Transform boardRoot;
+        [SerializeField] private Color boardColorA = new Color32(32, 90, 45, 255);
+        [SerializeField] private Color boardColorB = new Color32(45, 120, 60, 255);
+        [SerializeField] private Color snakeColor = new Color32(245, 245, 245, 255);
+        [SerializeField] private Color snakeHeadColor = new Color32(255, 210, 80, 255);
         [SerializeField] private Color foodColor = new Color32(230, 70, 70, 255);
-        [SerializeField] private float cellGap = 1f;
+        [SerializeField] private float tileHeight = 0.1f;
+        [SerializeField] private float segmentHeight = 0.6f;
 
-        private Image[,] _cells;
+        private readonly List<GameObject> _snakeSegments = new List<GameObject>();
+        private readonly List<GameObject> _tiles = new List<GameObject>();
+        private GameObject _foodVisual;
         private int _width;
         private int _height;
+        private float _cellSize;
 
         public void Initialize(int width, int height, float cellSize)
         {
             _width = width;
             _height = height;
+            _cellSize = Mathf.Max(0.5f, cellSize);
 
-            if (gridRoot == null)
-            {
-                gridRoot = GetComponent<RectTransform>();
-            }
-
-            if (gridRoot == null)
-            {
-                var go = new GameObject("GridRoot", typeof(RectTransform));
-                go.transform.SetParent(transform, false);
-                gridRoot = go.GetComponent<RectTransform>();
-                gridRoot.anchorMin = new Vector2(0.5f, 0.5f);
-                gridRoot.anchorMax = new Vector2(0.5f, 0.5f);
-                gridRoot.pivot = new Vector2(0.5f, 0.5f);
-            }
-
-            for (var i = gridRoot.childCount - 1; i >= 0; i--)
-            {
-                Destroy(gridRoot.GetChild(i).gameObject);
-            }
-
-            _cells = new Image[width, height];
-            var renderedCellSize = Mathf.Max(2f, cellSize - cellGap);
-            gridRoot.sizeDelta = new Vector2(width * cellSize, height * cellSize);
-
-            for (var y = 0; y < height; y++)
-            {
-                for (var x = 0; x < width; x++)
-                {
-                    var cell = new GameObject($"Cell_{x}_{y}", typeof(RectTransform), typeof(Image));
-                    cell.transform.SetParent(gridRoot, false);
-
-                    var rect = (RectTransform)cell.transform;
-                    rect.anchorMin = new Vector2(0f, 0f);
-                    rect.anchorMax = new Vector2(0f, 0f);
-                    rect.pivot = new Vector2(0f, 0f);
-                    rect.anchoredPosition = new Vector2(x * cellSize + cellGap * 0.5f, y * cellSize + cellGap * 0.5f);
-                    rect.sizeDelta = new Vector2(renderedCellSize, renderedCellSize);
-
-                    var image = cell.GetComponent<Image>();
-                    image.color = backgroundColor;
-                    _cells[x, y] = image;
-                }
-            }
+            EnsureBoardRoot();
+            ClearVisuals();
+            BuildBoardTiles();
+            _foodVisual = CreatePrimitive("Food", PrimitiveType.Sphere, boardRoot, foodColor);
+            _foodVisual.transform.localScale = Vector3.one * (_cellSize * 0.65f);
         }
 
         public void Render(SnakeGameCore game)
         {
-            if (_cells == null)
+            if (boardRoot == null)
             {
                 return;
             }
 
-            for (var x = 0; x < _width; x++)
+            EnsureSnakeVisualCount(game.SnakeBody.Count);
+
+            for (var i = 0; i < _snakeSegments.Count; i++)
             {
-                for (var y = 0; y < _height; y++)
+                var segmentVisual = _snakeSegments[i];
+                if (i < game.SnakeBody.Count)
                 {
-                    _cells[x, y].color = backgroundColor;
+                    var segment = game.SnakeBody[i];
+                    segmentVisual.SetActive(true);
+                    segmentVisual.transform.localPosition = GridToWorld(segment.X, segment.Y, tileHeight + segmentHeight * 0.5f);
+                    segmentVisual.transform.localScale = new Vector3(_cellSize * 0.82f, segmentHeight, _cellSize * 0.82f);
+                    SetColor(segmentVisual, i == 0 ? snakeHeadColor : snakeColor);
+                }
+                else
+                {
+                    segmentVisual.SetActive(false);
                 }
             }
 
-            var food = game.FoodPosition;
-            if (IsInside(food))
+            if (_foodVisual != null)
             {
-                _cells[food.X, food.Y].color = foodColor;
+                var food = game.FoodPosition;
+                _foodVisual.transform.localPosition = GridToWorld(food.X, food.Y, tileHeight + _cellSize * 0.35f);
+                SetColor(_foodVisual, foodColor);
+            }
+        }
+
+        private void EnsureBoardRoot()
+        {
+            if (boardRoot != null)
+            {
+                return;
             }
 
-            foreach (var segment in game.SnakeBody)
+            var boardObject = GameObject.Find("SnakeBoard3D");
+            if (boardObject == null)
             {
-                if (IsInside(segment))
+                boardObject = new GameObject("SnakeBoard3D");
+            }
+
+            boardRoot = boardObject.transform;
+            boardRoot.position = Vector3.zero;
+        }
+
+        private void ClearVisuals()
+        {
+            for (var i = boardRoot.childCount - 1; i >= 0; i--)
+            {
+                Destroy(boardRoot.GetChild(i).gameObject);
+            }
+
+            _tiles.Clear();
+            _snakeSegments.Clear();
+            _foodVisual = null;
+        }
+
+        private void BuildBoardTiles()
+        {
+            for (var y = 0; y < _height; y++)
+            {
+                for (var x = 0; x < _width; x++)
                 {
-                    _cells[segment.X, segment.Y].color = snakeColor;
+                    var tileColor = ((x + y) % 2 == 0) ? boardColorA : boardColorB;
+                    var tile = CreatePrimitive($"Tile_{x}_{y}", PrimitiveType.Cube, boardRoot, tileColor);
+                    tile.transform.localPosition = GridToWorld(x, y, tileHeight * 0.5f);
+                    tile.transform.localScale = new Vector3(_cellSize * 0.96f, tileHeight, _cellSize * 0.96f);
+                    _tiles.Add(tile);
                 }
             }
         }
 
-        private bool IsInside(GridPosition position)
+        private void EnsureSnakeVisualCount(int count)
         {
-            return position.X >= 0 && position.X < _width && position.Y >= 0 && position.Y < _height;
+            while (_snakeSegments.Count < count)
+            {
+                var index = _snakeSegments.Count;
+                var visual = CreatePrimitive($"SnakeSegment_{index}", PrimitiveType.Cube, boardRoot, snakeColor);
+                _snakeSegments.Add(visual);
+            }
+        }
+
+        private Vector3 GridToWorld(int x, int y, float yOffset)
+        {
+            var xOffset = (x - (_width - 1) * 0.5f) * _cellSize;
+            var zOffset = (y - (_height - 1) * 0.5f) * _cellSize;
+            return new Vector3(xOffset, yOffset, zOffset);
+        }
+
+        private static GameObject CreatePrimitive(string name, PrimitiveType type, Transform parent, Color color)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+
+            var collider = go.GetComponent<Collider>();
+            if (collider != null)
+            {
+                Destroy(collider);
+            }
+
+            var renderer = go.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                renderer.sharedMaterial = CreateColorMaterial(color);
+            }
+
+            SetColor(go, color);
+            return go;
+        }
+
+        private static void SetColor(GameObject go, Color color)
+        {
+            var renderer = go.GetComponent<Renderer>();
+            if (renderer == null)
+            {
+                return;
+            }
+
+            var material = renderer.material;
+            material.color = color;
+
+            if (material.HasProperty("_BaseColor"))
+            {
+                material.SetColor("_BaseColor", color);
+            }
+
+            if (material.HasProperty("_Color"))
+            {
+                material.SetColor("_Color", color);
+            }
+        }
+
+        private static Material CreateColorMaterial(Color color)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null)
+            {
+                shader = Shader.Find("Unlit/Color");
+            }
+
+            if (shader == null)
+            {
+                shader = Shader.Find("Standard");
+            }
+
+            var material = new Material(shader);
+            material.color = color;
+
+            if (material.HasProperty("_BaseColor"))
+            {
+                material.SetColor("_BaseColor", color);
+            }
+
+            if (material.HasProperty("_Color"))
+            {
+                material.SetColor("_Color", color);
+            }
+
+            return material;
         }
     }
 }
