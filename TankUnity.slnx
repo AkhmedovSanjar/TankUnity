@@ -1,0 +1,5 @@
+﻿<Solution>
+  <Project Path="Snake.Runtime.csproj" />
+  <Project Path="Snake.Editor.csproj" />
+  <Project Path="Snake.EditModeTests.csproj" />
+</Solution>
